@@ -54,8 +54,12 @@ LDP16 = 0xA8C17BFD      # ldp x29, x30, [sp], #16
 MOVSP = 0x910003FD      # mov x29, sp
 ADD_X1_X1_X9 = 0x8B090021   # add x1, x1, x9
 ADD_X0_X0_X9 = 0x8B090000   # add x0, x0, x9
+ADD_X8_X8_X9 = 0x8B090108   # add x8, x8, x9
+ADD_X9_X9_X11 = 0x8B0B0129  # add x9, x9, x11
 STR_X8_X0 = 0xF9000008      # str x8, [x0]
 STR_X9_X0_8 = 0xF9000409    # str x9, [x0, #8]
+STR_X8_X19 = 0xF9000268     # str x8, [x19]
+STR_X9_X10_8 = 0xF9000549   # str x9, [x10, #8]
 RET = 0xD65F03C0
 NOP = 0xD503201F
 
@@ -72,8 +76,15 @@ SITES = [
     ("jidle_a", "stat_idle_agg",                     0xffffff80082866e0, 0x94000151, "idle"),
     ("jidle_b", "stat_idle_percpu",                  0xffffff8008286978, 0x940000ab, "idle"),
     ("bootid", "proc_do_uuid(boot_id)",              0xffffff80085d7048, 0x97f93261, "uuid"),
+    # v4: CLOCK_MONOTONIC_RAW - doc thang bo dem phan cung, KHONG di qua
+    # wall_to_monotonic nen v3 khong dich no. Hai diem duoi day dich no theo.
+    ("rawsys", "getrawmonotonic64 (clock_gettime MONOTONIC_RAW qua syscall)",
+                                                   0xffffff800812b788, 0xf9000268, "rawsys"),
+    ("rawvdso", "update_vsyscall (base giay cua dong ho RAW trong trang vDSO)",
+                                                   0xffffff800808ea30, 0xf9000549, "rawvdso"),
 ]
-STUB_OFF = {"w2m": 0x00, "idle": 0x40, "uuid": 0x80}
+# Giu nguyen offset 3 stub cu -> anh da va bang v3 chi can va them 2 diem moi.
+STUB_OFF = {"w2m": 0x00, "idle": 0x40, "uuid": 0x80, "rawsys": 0xC0, "rawvdso": 0x100}
 STUB_SLOT = 0x40
 
 
@@ -100,9 +111,16 @@ def build_stubs(days, cave, uuid_bytes):
     hi = int.from_bytes(uuid_bytes[8:16], 'little')
     c = imm64(8, lo) + imm64(9, hi) + [STR_X8_X0, STR_X9_X0_8, RET]
 
+    # 4) MONOTONIC_RAW qua syscall (getrawmonotonic64):  ts->tv_sec += Dsec
+    d = imm64(9, Dsec) + [ADD_X8_X8_X9, STR_X8_X19, RET]
+
+    # 5) MONOTONIC_RAW qua vDSO (update_vsyscall): base giay cua dong ho RAW += Dsec
+    e = imm64(11, Dsec) + [ADD_X9_X9_X11, STR_X9_X10_8, RET]
+
+    bodies = {"w2m": a, "idle": b, "uuid": c, "rawsys": d, "rawvdso": e}
     out = bytearray()
-    for key in ("w2m", "idle", "uuid"):
-        body = {"w2m": a, "idle": b, "uuid": c}[key]
+    for key in ("w2m", "idle", "uuid", "rawsys", "rawvdso"):
+        body = bodies[key]
         if len(body) * 4 > STUB_SLOT:
             raise KErr(f"  [x] stub {key} qua lon: {len(body)*4} byte")
         raw = enc(body) + enc([NOP] * (STUB_SLOT // 4 - len(body)))
@@ -140,26 +158,39 @@ def bl_target(va, kbyte):
     return va + imm * 4
 
 
+def site_status(kbyte):
+    """Trang thai tung diem: ('orig'|'patched'|'bad', ten)."""
+    res = []
+    for key, name, va, origw, stub in SITES:
+        off = va - KBASE
+        if off + 4 > len(kbyte):
+            res.append(('bad', f"{name}: ngoài phạm vi"))
+            continue
+        w = struct.unpack_from('<I', kbyte, off)[0]
+        if w == origw:
+            res.append(('orig', name))
+            continue
+        if bl_target(va, kbyte) == CAVE + STUB_OFF[stub]:
+            res.append(('patched', name))
+            continue
+        res.append(('bad', f"{name}: thấy {w:#010x}, cần {origw:#010x}"))
+    return res
+
+
 def state(kbyte):
-    """'orig' | 'patched' | 'unknown'"""
-    if all(struct.unpack_from('<I', kbyte, va - KBASE)[0] == ow for k, n, va, ow, st in SITES):
+    """'orig' | 'patched' | 'partial' (anh v3: thieu 2 diem RAW) | 'unknown'"""
+    st = [s for s, _ in site_status(kbyte)]
+    if all(s == 'orig' for s in st):
         return 'orig'
-    if all(bl_target(va, kbyte) == CAVE + STUB_OFF[stub] for k, n, va, ow, stub in SITES):
+    if all(s == 'patched' for s in st):
         return 'patched'
+    if 'bad' not in st:
+        return 'partial'
     return 'unknown'
 
 
 def check_sites(kbyte):
-    bad = []
-    for key, name, va, origw, stub in SITES:
-        off = va - KBASE
-        if off + 4 > len(kbyte):
-            bad.append(f"{name}: ngoài phạm vi")
-            continue
-        w = struct.unpack_from('<I', kbyte, off)[0]
-        if w != origw:
-            bad.append(f"{name}: thấy {w:#010x}, cần {origw:#010x}")
-    return bad
+    return [d for s, d in site_status(kbyte) if s == 'bad']
 
 
 def patch(boot, days, uuid_bytes, verbose=True):
@@ -177,19 +208,30 @@ def patch(boot, days, uuid_bytes, verbose=True):
     if st == 'patched':
         if verbose:
             _say("  [i] phát hiện ảnh ĐÃ VÁ trước đó -> chỉ đổi lại mốc neo, không vá chồng")
-        kbyte[cv:cv + len(stubs)] = stubs
+    elif st == 'partial':
+        if verbose:
+            _say("  [i] ảnh vá bản cũ (v3) -> bổ sung 2 điểm MONOTONIC_RAW, giữ nguyên phần còn lại")
+        if any(kbyte[cv + len(stubs):cv + 0x400]):
+            raise KErr("  [x] vùng đệm cuối .text không còn trống -> kernel khác, dừng.")
     elif st == 'orig':
         if any(kbyte[cv:cv + 0x400]):
             raise KErr("  [x] vùng đệm cuối .text không còn trống -> kernel khác, dừng.")
-        kbyte[cv:cv + len(stubs)] = stubs
-        for key, name, va, origw, stub in SITES:
-            struct.pack_into('<I', kbyte, va - KBASE, bl(va, CAVE + STUB_OFF[stub]))
         if verbose:
             _say(f"  [i] vá {len(SITES)} điểm, stub {len(stubs)} byte trong cave {CAVE:#x}")
     else:
         bad = check_sites(kbyte)
         raise KErr("  [x] kernel KHÔNG khớp (boot.img khác hoặc kernel lạ):\n      "
                          + "\n      ".join(bad) + "\n      -> dùng đúng boot.img của ROM này.")
+
+    kbyte[cv:cv + len(stubs)] = stubs
+    added = 0
+    for key, name, va, origw, stub in SITES:
+        off = va - KBASE
+        if struct.unpack_from('<I', kbyte, off)[0] == origw:
+            struct.pack_into('<I', kbyte, off, bl(va, CAVE + STUB_OFF[stub]))
+            added += 1
+    if verbose and st != 'orig':
+        _say(f"  [i] thêm {added} điểm vá mới")
 
     out = bytearray(boot)
     out[page:page + ks] = kbyte
@@ -320,10 +362,13 @@ def main(argv):
         kbyte = bytearray(boot[page:page + ks])
         st = state(kbyte)
         if st == 'orig':
-            _say("  [v] boot.img gốc, đủ 4 điểm vá khớp kernel này -> vá được")
+            _say(f"  [v] boot.img gốc, đủ {len(SITES)} điểm vá khớp kernel này -> vá được (v4)")
             return 0
         if st == 'patched':
-            _say("  [v] ảnh đã vá bởi tool này -> đổi mốc neo được")
+            _say("  [v] ảnh đã vá v4 (đủ MONOTONIC_RAW) -> đổi mốc neo được")
+            return 0
+        if st == 'partial':
+            _say("  [v] ảnh vá bản v3 -> vá thêm được 2 điểm MONOTONIC_RAW")
             return 0
         _say("  [x] KHÔNG vá được:")
         for b in check_sites(kbyte):
@@ -378,14 +423,16 @@ def _decode_imm64(words, i, rd):
 
 
 def read_params(boot):
-    """-> {'state': orig|patched|unknown, 'days': int|None, 'boot_id': str|None}"""
+    """-> {'state': orig|patched|partial|unknown, 'version': 3|4|0, 'days': int|None, 'boot_id': str|None}"""
     ks, rs, page = parse_header(boot)
     if page + ks > len(boot):
         raise KErr("  [x] kernel_size vuot qua file")
     kbyte = boot[page:page + ks]
-    info = {"state": state(kbyte), "days": None, "boot_id": None}
-    if info["state"] != "patched":
+    st = state(kbyte)
+    info = {"state": st, "version": 0, "days": None, "boot_id": None}
+    if st not in ("patched", "partial"):
         return info
+    info["version"] = 4 if st == "patched" else 3
     cv = CAVE - KBASE
     words = list(struct.unpack_from("<%dI" % (STUB_SLOT // 4), kbyte, cv))
     dsec, _ = _decode_imm64(words, 2, 9)

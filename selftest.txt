@@ -1,21 +1,31 @@
 ROOT=Z:\var\deepbot\sessions\749924355\ws\OTIS-PC
 frozen=False
 SELFTEST preview_lines=22
-SELFTEST preview_head=model        : samsung SM-G960F (starlte / exynos9810) | rom          : lineage-19.1  build SQ3A.220705.004  Mon Nov 20 04:31:12 UTC 2023 | fingerprint  : samsung/starltexx/starlte:12/SQ3A.220705.004/20231120.043112:user/release-keys
+SELFTEST preview_head=model        : samsung SM-G960N (starlte / exynos9810) | rom          : lineage-19.1  build SQ3A.220705.004  Mon Feb 13 04:08:55 UTC 2023 | fingerprint  : samsung/starlteks/starlte:12/SQ3A.220705.004/20230213.040855:user/release-keys
 SELFTEST tabs=7 ok
 SELFTEST merge days=3 hint=yes
 SELFTEST merge mode=kernel btn=Gộp → 1 zip (ROM + kernel)
-SELFTEST merge-kernel ok size=12062888 sha=798680cd7a36 days=4 bootid=edd7824f-8728-9967-c076-ee04f90935ea entries=6
-SELFTEST merge ok size=12078720 sha=0ab758c2bbd5 entries=10 payload=False
+SELFTEST merge-kernel ok size=1466233469 sha=b0db87087bb2 days=4 bootid=0dcd75cf-55b8-1df4-2ccc-e73d2430e377 entries=69
+SELFTEST merge ok size=1466249578 sha=d00a7f77ea09 entries=73 payload=False
 SELFTEST anchor_args days=7 hours=0 boot=True
 SELFTEST busy=False console_lines=32
-  | 02:19:53    kernel build : #138 SMP PREEMPT Wed Feb 08 00:39:02 UTC 2023
-  | 02:19:53    uptime base  : 14157 ms (~0: khop /proc/uptime sau reboot)
-  | 02:19:53    gps          : 20.715906015, 106.042984905
-  | 02:19:53  
-  | 02:19:53  bundle: Z:\var\deepbot\sessions\749924355\ws\OTIS-PC\out\profile\20261208-021953-76d7
-  | 02:19:53  kernel=real  extra_hardware=False
-  | 02:19:53  
-  | 02:19:53  moc neo: may se bao da chay 7 ngay 0 gio (chua ghi gi)
-  | 02:19:53  DRY RUN: khong cham vao may. Bundle da ghi ra out\profile\20261208-021953-76d7
-  | 02:19:53  ✔ dry-run xong sau 0s — exit 0
+  | 03:39:33    kernel build : #320 SMP PREEMPT Fri Mar 22 12:22:44 UTC 2024
+  | 03:39:33    uptime base  : 9520 ms (~0: khop /proc/uptime sau reboot)
+  | 03:39:33    gps          : 20.755303088, 106.215519160
+  | 03:39:33  
+  | 03:39:33  bundle: Z:\var\deepbot\sessions\749924355\ws\OTIS-PC\out\profile\20261208-033933-2b56
+  | 03:39:33  kernel=real  extra_hardware=False
+  | 03:39:33  
+  | 03:39:33  moc neo: may se bao da chay 7 ngay 0 gio (chua ghi gi)
+  | 03:39:33  DRY RUN: khong cham vao may. Bundle da ghi ra out\profile\20261208-033933-2b56
+  | 03:39:33  ✔ dry-run xong sau 0s — exit 0
+SELFTEST kernel_in state=patched days=3 boot=3b5a6ef1-e370-e890-3e7a-e9d5a3266cd5 size=31641616
+SELFTEST kernel_patch busy=False result=đã lưu: Z:\var\deepbot\sessions\749924355\ws\OTIS-PC\out\kernel\t3-ANCHOR-4d.img
+  K| 03:39:34  sha256: 14b1d71b9c5ed8b5f611c95abc858d23eea5972dc7d661e87d582538fe13c9a7
+  K| 03:39:34  ✔ Vá kernel (4 ngày) xong sau 1s — exit 0
+  K| 03:39:34  kernel: 4 ngày · 3b5a6ef1-e370-e890-3e7a-e9d5a3266cd5
+  K| 03:39:34  ──────── Đọc kernel ────────
+  K| 03:39:34  đọc t3.img …
+  K| 03:39:34  kích thước 30.2 MB · sha256 9e06f6f53057e4fb…
+  K| 03:39:34  ĐÃ VÁ v4: 3 ngày · boot_id 3b5a6ef1-e370-e890-3e7a-e9d5a3266cd5
+  K| 03:39:34  ✔ Đọc kernel xong sau 0s — exit 0

@@ -1552,8 +1552,9 @@ class App(tk.Tk):
         root.columnconfigure(0, weight=1)
 
         c, b = self.card(
-            root, "Neo thời gian ở mức kernel (vá boot.img)",
-            "không module, không root, không đụng /system — app đọc bằng syscall thô cũng thấy cùng một mốc")
+            root, "Neo thời gian ở mức kernel (vá boot.img · v4)",
+            "không module, không root, không đụng /system — app đọc bằng syscall thô hay vDSO đều thấy cùng một mốc\n"
+            "6 điểm: monotonic/boottime · /proc/uptime · jiffies · btime · boot_id · CLOCK_MONOTONIC_RAW (cả syscall và vDSO)")
         c.grid(row=0, column=0, sticky="ew", padx=2, pady=(4, 8))
         b.columnconfigure(1, weight=1)
 
@@ -1685,7 +1686,10 @@ class App(tk.Tk):
             holder["info"] = info
             log("kích thước %s · sha256 %s…" % (_human(info["size"]), info["sha256"][:16]))
             if info["state"] == "patched":
-                log("ĐÃ VÁ: %s ngày · boot_id %s" % (info["days"], info["boot_id"]))
+                log("ĐÃ VÁ v4: %s ngày · boot_id %s" % (info["days"], info["boot_id"]))
+            elif info["state"] == "partial":
+                log("ĐÃ VÁ bản cũ v3 (%s ngày, boot_id %s) — còn thiếu MONOTONIC_RAW, bấm Vá để bổ sung"
+                    % (info["days"], info["boot_id"]))
             elif info["state"] == "orig":
                 log("kernel GỐC (chưa vá) — vá được")
             else:
@@ -1700,9 +1704,17 @@ class App(tk.Tk):
             return
         if info["state"] == "patched":
             self.lbl_kinfo.configure(
-                text="ĐÃ VÁ · %s ngày · boot_id %s\n%s · sha256 %s"
+                text="ĐÃ VÁ v4 · %s ngày · boot_id %s\n%s · sha256 %s"
                      % (info["days"], info["boot_id"], _human(info["size"]), info["sha256"][:32]),
                 fg=OK)
+            if info.get("days"):
+                self.var_kdays.set(str(info["days"]))
+            if info.get("boot_id"):
+                self.var_kbootid.set(info["boot_id"])
+        elif info["state"] == "partial":
+            self.lbl_kinfo.configure(
+                text="ĐÃ VÁ v3 (thiếu MONOTONIC_RAW) · %s ngày · boot_id %s\n%s · bấm «Vá» để nâng lên v4"
+                     % (info["days"], info["boot_id"], _human(info["size"])), fg=WARN)
             if info.get("days"):
                 self.var_kdays.set(str(info["days"]))
             if info.get("boot_id"):

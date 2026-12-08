@@ -1,0 +1,177 @@
+OTIS - NEO THOI GIAN O MUC KERNEL (v4)
+=============================================================
+Vá thẳng vào boot.img. Không module, không root, không sửa /system,
+không cần LD_PRELOAD, không cần lib nào nạp vào zygote.
+
+v4 = v3 + CLOCK_MONOTONIC_RAW (cả đường syscall và đường vDSO).
+Nếu mày đang có ảnh v3: cứ đưa ảnh đó vào tool, nó chỉ vá thêm 2 điểm,
+giữ nguyên mốc neo và boot_id cũ (132 byte đổi), không làm lại từ đầu.
+
+
+1. VÌ SAO CÓ v3 (bản trước bị hở một chỗ thật)
+-------------------------------------------------------------
+Bản v1/v2 vá đúng các hàm syscall: /proc/uptime, sysinfo, clock_gettime.
+Nhưng trên Android, clock_gettime của bionic KHÔNG đi qua syscall — nó gọi
+thẳng hàm trong vDSO (thư viện kernel map vào mỗi process). Mổ chính
+libc.so của ROM ra xem:
+
+    clock_gettime:
+        ldr  x8, [x8, #8]      ; con trỏ __vdso_clock_gettime
+        cbz  x8,  <syscall>
+        blr  x8                ; gọi vDSO
+        cbnz w0, <set errno, return -1>   ; KHÔNG fallback syscall
+
+=> Vá syscall là vDSO vẫn trả giờ thật: /proc/uptime báo 3 ngày mà
+   SystemClock.uptimeMillis vẫn 5 phút — lệch nhau, tệ hơn không vá.
+
+v3 sửa gốc: dịch chính đồng hồ monotonic ngay lúc boot, tại
+timekeeping_init() — nơi duy nhất đặt mốc wall_to_monotonic.
+vDSO, syscall, /proc đều đọc từ cùng nguồn đó nên không bao giờ lệch.
+
+
+2. v4 THÊM GÌ: CLOCK_MONOTONIC_RAW
+-------------------------------------------------------------
+MONOTONIC_RAW là bộ đếm phần cứng đọc thẳng (cntvct_el0), KHÔNG đi qua
+wall_to_monotonic — nên v3 dịch mọi thứ mà RAW vẫn là số thật.
+App nào so MONOTONIC với MONOTONIC_RAW sẽ thấy lệch đúng N ngày.
+
+Có hai đường app lấy RAW, phải vá cả hai:
+
+  (a) syscall   : clock_gettime(CLOCK_MONOTONIC_RAW) -> posix_get_monotonic_raw
+                  -> getrawmonotonic64(): tv_sec = tk->raw_sec + ...
+      -> vá lệnh "str x8,[x19]" trong getrawmonotonic64: cộng N*86400 trước khi ghi.
+
+  (b) vDSO      : 99% app Android đi đường này. Trong vDSO (arm64), nhánh
+                  clock id = 4 đọc base giây ở vdso_data + 8 và base nsec ở + 16,
+                  rồi cộng phần cycles. Kernel ghi base đó trong update_vsyscall().
+      -> vá lệnh "str x9,[x10,#8]" trong update_vsyscall: cộng N*86400 trước khi ghi.
+         (offset +8 chỉ nhánh RAW dùng, các đồng hồ khác không đụng tới — đã kiểm
+          bằng cách disasm cả trang vDSO: realtime/monotonic/coarse dùng +0x18/+0x20,
+          coarse dùng +0x28, wtm dùng +0x38/+0x40.)
+
+
+3. SÁU ĐIỂM VÁ
+-------------------------------------------------------------
+(1) timekeeping_init/wall_to_monotonic          + N ngày
+      monotonic / boottime / monotonic_coarse    = thật + N ngày
+      /proc/uptime, sysinfo().uptime             = thật + N ngày
+      btime trong /proc/stat                     = thật - N ngày
+      => btime + uptime == now
+      CLOCK_REALTIME (giờ thật)                  KHÔNG đổi
+      vDSO                                       dịch theo (SystemClock đúng)
+
+(2) get_idle_time() trong fs/proc/stat.c        + N ngày (2 điểm: cpu, cpuN)
+      => jiffies khớp từng giây với uptime, tổng cpuN == dòng "cpu"
+
+(3) proc_do_uuid() -> boot_id cố định
+      => /proc/sys/kernel/random/boot_id không đổi sau reboot
+      => /proc/sys/kernel/random/uuid vẫn random mỗi lần đọc (không đụng)
+
+(4) getrawmonotonic64 (RAW qua syscall)         + N ngày
+(5) update_vsyscall (RAW qua vDSO)              + N ngày
+      => MONOTONIC_RAW khớp MONOTONIC (lệch chỉ còn phần NTP như máy thật)
+
+Quy mô thay đổi: 6 lệnh bl (24 byte) + 320 byte stub trong vùng đệm cuối
+.text. Header boot.img, ramdisk, dtb, kích thước file: giữ nguyên từng byte.
+
+
+4. MỘT CHỖ BẢN v3 GHI SAI (đã sửa)
+-------------------------------------------------------------
+v3 ghi: "/proc/[pid]/stat starttime vẫn là jiffies thật, phải vá riêng".
+SAI. Neo được dịch ngay trong timekeeping_init, trước khi có bất kỳ tiến
+trình nào; mọi mốc boottime tạo sau đó đã tự cộng N ngày. Vá thêm lần nữa
+là CỘNG HAI LẦN. v4 không vá starttime — và đã đo lại bằng otis_clockprobe
+để chứng minh starttime tự tăng theo uptime.
+
+
+5. PHẢI TẮT LỚP LIB CŨ (nếu không là cộng 2 lần)
+-------------------------------------------------------------
+Kernel này đã làm hết việc của libtime_anchor.so. Nếu máy còn lib đó
+(LD_PRELOAD trong init.zygote*.rc + /system/etc/otis_anchor.conf) thì mỗi
+tầng cộng thêm một lần: 3 + 3 = 6 ngày, và /proc (kernel) lệch với
+clock_gettime (libc).
+
+Chọn 1 trong 2:
+  a) TWRP -> Terminal:  sh /system/bin/otis_set_anchor 0     (mốc về 0)
+  b) Flash OTIS-UNINSTALL-ANCHOR.zip (gỡ lib + dòng LD_PRELOAD)
+Rồi reboot. Kiểm tra:
+  adb shell "cat /proc/$(pidof zygote64)/maps | grep time_anchor"   -> không ra dòng nào
+
+
+6. FLASH
+-------------------------------------------------------------
+Cách A (TWRP): Install -> chọn OTIS-KERNEL-ANCHOR-3d.zip -> reboot.
+Cách B (fastboot): fastboot flash boot OTIS-KERNEL-ANCHOR-3d.img
+                   fastboot reboot
+Không mất data, không cần format.
+
+
+7. KIỂM CHỨNG SAU KHI BOOT
+-------------------------------------------------------------
+Cách nhanh nhất — otis_clockprobe (in tất cả các nguồn cùng lúc):
+
+    adb push otis_clockprobe /data/local/tmp/
+    adb shell chmod 755 /data/local/tmp/otis_clockprobe
+    adb shell /data/local/tmp/otis_clockprobe
+
+  Kết quả mong đợi (N = số ngày đã khai):
+    MONOTONIC      >= N*86400
+    BOOTTIME       >= N*86400
+    MONOTONIC_RAW  ~ MONOTONIC (lệch < 60s)
+    MONOTONIC_RAW_v (vDSO) ~ MONOTONIC_RAW (lệch < 2s)   <- đây là điểm v4
+    /proc/uptime   >= N*86400
+    btime + uptime ~= date +%s
+    self starttime tự tăng theo (không cần vá riêng)
+
+Bằng tay:
+    adb shell cat /proc/uptime
+    adb shell "cat /proc/stat | grep -E '^cpu |^btime'"
+    adb shell date +%s
+    adb shell cat /proc/sys/kernel/random/boot_id      (reboot rồi đọc lại: y nguyên)
+
+Nếu "RAW lệch MONOTONIC đúng N ngày" => kernel chưa có v4, vá lại.
+Nếu RAW (syscall) đúng mà RAW_v (vDSO) lệch => chỉ thiếu điểm (5).
+
+
+8. ĐỔI SỐ NGÀY VỀ SAU (không cần boot.img gốc)
+-------------------------------------------------------------
+    python kpatch3.py OTIS-KERNEL-ANCHOR-3d.img --days 7 --out anh-7d.img
+Chỉ ~33 byte đổi, boot_id giữ nguyên.
+Đặt boot_id cụ thể:
+    python kpatch3.py anh.img --days 7 --boot-id 3f2a8c1e-9b04-4d77-8a11-2c6e5f0b9d34
+Không truyền --boot-id là tool tự sinh ngẫu nhiên mỗi lần vá.
+Đừng flash cùng một ảnh cho nhiều máy — chúng sẽ dùng chung boot_id.
+
+
+9. KHÔI PHỤC
+-------------------------------------------------------------
+TWRP -> Install -> OTIS-KERNEL-RESTORE.zip -> reboot
+(chính là boot.img gốc, byte-for-byte).
+
+
+10. GIỚI HẠN - NÓI THẲNG
+-------------------------------------------------------------
+- Chưa test trên S9 thật (tao không có máy). Đã test: patch mã máy AArch64
+  bằng emulator ARM64 cho N = 1/3/7/30/90/365, vá trên boot.img thật, gộp
+  vào ROM thật, và kiểm toán nhất quán giữa các nguồn thời gian.
+  Lần đầu cứ flash 1 bản rồi chạy mục 7.
+- Play Integrity / Key Attestation vẫn fail (bootloader mở) — không liên quan.
+- /proc/cpuinfo, /proc/meminfo vẫn là Exynos 9810 / 4GB thật. Đây là S9 thật
+  nên nó KHỚP với profile mặc định; chỉ lệch nếu mày khai model khác ở tầng
+  property (tool đổi máy) — tầng đó không sửa /proc.
+- CLOCK_MONOTONIC_RAW giờ khớp; nhưng nếu app đọc thẳng chu kỳ phần cứng
+  (cntvct_el0) bằng asm thì vẫn thấy số thật — không phần mềm nào chặn được
+  nếu không đổi hypervisor.
+- Kernel vẫn là kernel custom của ROM: uname -r không đổi theo profile.
+- ROM kiểu A/B (payload.bin) chưa hỗ trợ — tool từ chối kèm lý do.
+
+
+11. FILE TRONG GÓI
+-------------------------------------------------------------
+OTIS-KERNEL-ANCHOR-3d.img     boot.img đã vá v4 (fastboot / TWRP Install Image)
+OTIS-KERNEL-ANCHOR-3d.zip     bản flash TWRP (3 ngày)
+OTIS-KERNEL-RESTORE.zip       khôi phục kernel gốc
+kpatch3.py                    tool vá (PC, cần Python 3.8+)
+test_v4.py                    test toán stub + nhất quán (đã dùng để kiểm)
+otis_clockprobe               binary arm64 static — kiểm chứng trên máy
+HUONG-DAN-KERNEL-V4.txt       file này

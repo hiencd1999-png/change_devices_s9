@@ -199,8 +199,12 @@ Khong can cai app nao vao dien thoai.
 
   No lam gi (kieu Kernel):
     1. Mo ROM, tim muc boot.img (o goc zip).
-    2. Va boot.img do bang tang neo kernel v3: dich wall_to_monotonic trong
-       timekeeping_init + jiffies /proc/stat + boot_id co dinh.
+    2. Va boot.img do bang tang neo kernel v4 (6 diem):
+         - dich wall_to_monotonic trong timekeeping_init
+         - jiffies /proc/stat (ca dong "cpu" va "cpu0..cpuN")
+         - boot_id co dinh
+         - CLOCK_MONOTONIC_RAW: ca duong syscall (getrawmonotonic64) va duong
+           vDSO (base giay cua dong ho RAW trong trang vdso_data)
     3. Ghi lai zip: CHI thay dung muc boot.img, moi muc khac copy nguyen byte
        (doi chieu CRC tung muc truoc khi ghi xong).
     4. Tu choi neu: ROM khong co boot.img, ROM khong ghi boot.img tu goi
@@ -212,11 +216,11 @@ Khong can cai app nao vao dien thoai.
   hong them. Khong mat data.
 
   Sau khi flash, may bao "da chay N ngay" o MOI noi cung mot con so:
-    /proc/uptime, sysinfo(), clock_gettime MONOTONIC/BOOTTIME (ca vDSO),
-    btime trong /proc/stat, jiffies CPU; boot_id co dinh giua cac lan reboot.
-    CLOCK_REALTIME (gio that) KHONG doi.
+    /proc/uptime, sysinfo(), clock_gettime MONOTONIC/BOOTTIME/MONOTONIC_RAW
+    (ca vDSO), btime trong /proc/stat, jiffies CPU; boot_id co dinh giua cac
+    lan reboot. CLOCK_REALTIME (gio that) KHONG doi.
 
-  Kiem chung sau khi boot:
+  Kiem chung sau khi boot (cach nhanh nhat: otis_clockprobe, xem muc 0C):
     adb shell cat /proc/uptime                        (so dau >= N*86400)
     adb shell "cat /proc/stat | grep -E '^cpu |^btime'"
     adb shell date +%s                                (btime + uptime ~= now)
@@ -237,6 +241,29 @@ Khong can cai app nao vao dien thoai.
 
   Doi so ngay sau nay: gop lai tu ROM goc voi so ngay khac, hoac vao tab
   [Kernel] va boot.img da va -> doi moc (chi doi ~25 byte, giu boot_id).
+
+
+0C. KIEM CHUNG TREN MAY THAT - otis_clockprobe (v4)
+--------------------------------------------------------------
+  In ra TAT CA cac nguon thoi gian ma app co the doc, gom ca MONOTONIC_RAW
+  qua vDSO (dung duong app Android dung) va qua syscall:
+
+    adb push otis_clockprobe /data/local/tmp/
+    adb shell chmod 755 /data/local/tmp/otis_clockprobe
+    adb shell /data/local/tmp/otis_clockprobe
+
+  Ket qua mong doi (N = so ngay da khai):
+    MONOTONIC      >= N*86400
+    BOOTTIME       >= N*86400
+    MONOTONIC_RAW  gan bang MONOTONIC (lech < 60s)
+    MONOTONIC_RAW_v (vDSO) gan bang MONOTONIC_RAW (lech < 2s)  <- patch vDSO
+    /proc/uptime   >= N*86400
+    btime + uptime ~= date +%s
+    self starttime cung tang theo (xem muc 7: no tu dong dung, khong va rieng)
+
+  Neu RAW lech dung N ngay so voi MONOTONIC -> kernel chua co v4: va lai bang
+  ban v4 (2 diem RAW). Neu chi vDSO lech con syscall dung -> chi rieng duong
+  vDSO chua va, cung la ban v3.
 
 
 ---------------------------
@@ -426,6 +453,33 @@ Khong can cai app nao vao dien thoai.
   - Kernel: doc truc tiep uname -r tu may, khong bia theo catalog
   - wm size / wm density: doc tu may (1440x2960 @ 570), khong lay catalog
 
+  Tang kernel v4 - test that:
+  - Stub chay tren emulator ARM64 (unicorn) voi N = 1/3/7/30/90/365: tat ca PASS
+      w2m  : sec -T0 -> -T0+N*86400, nsec giu nguyen
+      idle : get_idle_time + N*86400e9
+      uuid : ghi dung 16 byte, khong ghi tran
+      rawsys  : tv_sec + N*86400, tv_nsec giu nguyen, x19 giu nguyen
+      rawvdso : vdso[+8] + N*86400, vdso[+0] va vdso[+16] giu nguyen
+  - Nhat quan: RAW - MONOTONIC khong doi sau khi va; tong cpuN == dong cpu;
+    btime + uptime == now
+  - Va tren boot.img that (30.2 MB): 6 diem bl -> dung cave, 327 byte doi,
+    header/ramdisk/dtb y nguyen tung byte
+  - Va lai cung tham so: 0 byte doi (idempotent, khong va chong)
+  - Doi moc tren anh da va: 33 byte doi, boot_id giu nguyen
+  - Nang cap anh v3 -> v4: 132 byte doi, giu nguyen moc + boot_id, khong dung lai tu dau
+  - Gop vao ROM that 1.47 GB: 8 giay, 67 muc khac CRC y nguyen, boot.img da va
+  - GUI (ban Windows, chay duoi wine): 7 tab, gop ROM that, va 4 ngay, doc lai dung v4
+  - otis_clockprobe: build arm64 static, logic doc auxv + tra symbol vDSO duoc
+    kiem chung bang cach build cung ma nguon cho x86_64 va chay that (ra dung
+    REALTIME/MONOTONIC/BOOTTIME/RAW/vDSO/uptime/btime/starttime)
+
+  MOT CHO BAN CU GHI SAI - da sua:
+  - Ban v3 ghi "/proc/[pid]/stat starttime la jiffies that, phai va rieng".
+    SAI. Vi neo duoc dich ngay trong timekeeping_init (truoc khi co tien trinh
+    nao), moi moc boottime tao sau do da tu cong N ngay -> starttime da dung san.
+    Va them lan nua la CONG HAI LAN. Ban v4 KHONG va starttime, va da do lai
+    bang probe de chung minh.
+
   Loi that bat duoc trong luc test va da sua:
   - ROMCHECK grep chuoi 'exynos9810' trong /proc/cpuinfo: may that ghi
     "Hardware : Samsung Exynos 9810" (co dau cach) -> chan oan. Da sua thanh
@@ -579,10 +633,10 @@ Khong can cai app nao vao dien thoai.
     de chung minh da doi. Nhung: app da cache SSAID trong data cua no thi van nho gia tri
     cu -> phai xoa du lieu app do (5-XOA-APP.bat). Neu SSAID van trung sau khi doi thi
     phai format data (mot so ROM giu file o cho khac).
-  - boot_id (/proc/sys/kernel/random/boot_id): KHONG ghi de duoc bang file. Kernel sinh
-    lai moi lan boot, kernel khong cho ghi, va ROM khong co khoa property nao
-    cho no. Muon gia thi phai patch ROM/native. Thay vao do tool giu uptime base ~0 va
-    kernel version dung truoc build date, de khong co mau thuan Java vs native.
+  - boot_id (/proc/sys/kernel/random/boot_id): KHONG ghi de duoc bang file/property.
+    Nhung tang kernel v4 lam duoc: proc_do_uuid() bi thay de tra ve UUID co dinh
+    -> boot_id khong doi giua cac lan reboot. Neu may chi dung lop lib (khong
+    flash kernel) thi boot_id van la that.
   - IP/ASN, SIM/OTP, dia chi, phuong thuc thanh toan: tool nay khong dung toi.
     Doi thong so may khong thay doi duoc cac yeu to do.
   - Khai "user/release-keys" trong khi may that mo bootloader: khong mau thuan voi
