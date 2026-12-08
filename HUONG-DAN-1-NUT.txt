@@ -1,0 +1,94 @@
+GOP ROM + KERNEL -> 1 ZIP, FLASH 1 LAN
+======================================
+
+Truoc: flash ROM xong phai flash them goi kernel rieng (2 lan, de quen).
+Bay gio: chon ROM, bam 1 nut, ra MOT file .zip. Flash file do la co ca ROM lan neo.
+Khong mat data. Khong can flash gi them.
+
+
+A. BANG GUI (khuyen nghi)
+--------------------------
+1. Nhay dup OTIS-ALL-IN-ONE.exe
+2. Tab [Cai ROM]
+3. Muc "Gop ROM + neo thoi gian thanh 1 zip"
+   - Kieu neo : (o) Kernel - thay boot.img da va
+   - So ngay  : 3 (hoac 7, 30, ... 0-400)
+4. Bam:
+   - "Gop -> 1 zip (ROM + kernel)"   : chi tao file, tu flash sau
+   - "Gop + Cai luon (1 click)"      : tao file roi cai luon
+5. File ra: <ten-ROM>-FULL.zip nam CANH file ROM goc, kem .sha256
+   File ROM goc khong bi sua.
+
+
+B. BANG .BAT
+-------------
+- GOP-VA-CAI-1CLICK.bat : keo tha ROM vao cua so -> Enter -> hoi "cai luon?" -> y
+- GOP-ROM-1-NUT.bat     : chi gop ra file, khong cai
+
+
+C. DONG LENH
+-------------
+  OTIS-PC.exe --cli rom-merge --rom ROM.zip --inspect
+      -> xem ROM co gop duoc khong, boot.img dang o trang thai nao
+  OTIS-PC.exe --cli rom-merge --rom ROM.zip --days 5
+      -> ra ROM.zip cung thu muc: <ten>-FULL.zip (5 ngay)
+  OTIS-PC.exe --cli rom-merge --rom ROM.zip --days 5 --mode lib
+      -> kieu cu: chen lop LD_PRELOAD vao /system (khong khuyen nghi nua)
+
+
+D. NO LAM GI BEN TRONG FILE ZIP
+--------------------------------
+  - Tim muc boot.img trong ROM (o goc zip, dung ten 'boot.img')
+  - Va boot.img bang tang neo kernel v3:
+      * dich wall_to_monotonic ngay trong timekeeping_init -> vDSO, syscall va
+        /proc deu doc tu cung mot nguon nen khong bao gio lech nhau
+      * jiffies trong /proc/stat (ca dong cpu tong va cpu0..cpu7)
+      * btime trong /proc/stat = gio that - uptime  -> btime + uptime = now
+      * boot_id co dinh (khong doi khi reboot)
+      * CLOCK_REALTIME (gio that) KHONG doi
+  - Ghi lai zip: CHI thay dung muc boot.img. Moi muc khac copy nguyen byte,
+    doi chieu CRC tung muc truoc khi ket thuc. boot.img giu nguyen kich thuoc.
+  - Tu choi (khong doan bua) khi:
+      * ROM khong co boot.img
+      * ROM khong ghi boot.img tu goi  -> va cung vo ich
+      * ROM kieu A/B (co payload.bin)
+      * ROM da gop lop lib (thu muc otis/) -> tron 2 tang se cong 2 lan
+      * kernel trong ROM khong khop dia chi da biet (ban 4.9.325 khac)
+
+
+E. KIEM CHUNG SAU KHI BOOT
+---------------------------
+  adb shell cat /proc/uptime
+      -> so dau >= N*86400  (N = so ngay da khai)
+  adb shell "cat /proc/stat | grep -E '^cpu |^btime'"
+      -> btime + uptime ~= now; tong cpu / 100 / 8 ~ uptime
+  adb shell date +%s
+  adb shell cat /proc/sys/kernel/random/boot_id
+      -> reboot roi doc lai: van dung mot gia tri
+
+  Tren may: Settings > About > khong hien uptime, nhung moi app doc
+  SystemClock.uptimeMillis() / elapsedRealtime() deu thay so da khai.
+
+
+F. MOT DIEU PHAI BIET (khong phai loi code)
+--------------------------------------------
+  Dung de CA HAI tang cung luc. May nao con lop lib cu:
+    TWRP -> Terminal -> sh /system/bin/otis_set_anchor 0 -> reboot
+  Khong tat: 3 (kernel) + 3 (libc) = may bao 6 ngay, va /proc lech dong ho.
+
+  Phan khong sua duoc (noi thang):
+  - Play Integrity / TEE: bootloader mo la fail. Khong file nao cuu.
+  - CLOCK_MONOTONIC_RAW van la cycles that (khong dich).
+  - /proc/[pid]/stat starttime van la jiffies that.
+  - Aegis doc thang driver/kernel van thay phan cung that (Exynos 9810, 4GB).
+
+
+G. TREN MAY THAT LAN DAU
+-------------------------
+  1. Gop ROM cua ban voi --days 3
+  2. Flash ban gop trong TWRP (Install > chon file -FULL.zip)
+     TAT "Zip signature verification" neu TWRP bat (zip da sua thi chu ky cu sai)
+  3. Boot, chay muc E de kiem
+  4. Dung roi thi moi chay hang loat
+
+  Loi / khong boot: flash OTIS-KERNEL-RESTORE.zip hoac ROM goc lai la ve nguyen trang.

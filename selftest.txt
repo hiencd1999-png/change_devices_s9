@@ -1,0 +1,21 @@
+ROOT=Z:\var\deepbot\sessions\749924355\ws\OTIS-PC
+frozen=False
+SELFTEST preview_lines=22
+SELFTEST preview_head=model        : samsung SM-G960F (starlte / exynos9810) | rom          : lineage-19.1  build SQ3A.220705.004  Mon Nov 20 04:31:12 UTC 2023 | fingerprint  : samsung/starltexx/starlte:12/SQ3A.220705.004/20231120.043112:user/release-keys
+SELFTEST tabs=7 ok
+SELFTEST merge days=3 hint=yes
+SELFTEST merge mode=kernel btn=Gộp → 1 zip (ROM + kernel)
+SELFTEST merge-kernel ok size=12062888 sha=798680cd7a36 days=4 bootid=edd7824f-8728-9967-c076-ee04f90935ea entries=6
+SELFTEST merge ok size=12078720 sha=0ab758c2bbd5 entries=10 payload=False
+SELFTEST anchor_args days=7 hours=0 boot=True
+SELFTEST busy=False console_lines=32
+  | 02:19:53    kernel build : #138 SMP PREEMPT Wed Feb 08 00:39:02 UTC 2023
+  | 02:19:53    uptime base  : 14157 ms (~0: khop /proc/uptime sau reboot)
+  | 02:19:53    gps          : 20.715906015, 106.042984905
+  | 02:19:53  
+  | 02:19:53  bundle: Z:\var\deepbot\sessions\749924355\ws\OTIS-PC\out\profile\20261208-021953-76d7
+  | 02:19:53  kernel=real  extra_hardware=False
+  | 02:19:53  
+  | 02:19:53  moc neo: may se bao da chay 7 ngay 0 gio (chua ghi gi)
+  | 02:19:53  DRY RUN: khong cham vao may. Bundle da ghi ra out\profile\20261208-021953-76d7
+  | 02:19:53  ✔ dry-run xong sau 0s — exit 0

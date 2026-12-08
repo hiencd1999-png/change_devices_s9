@@ -1,0 +1,46 @@
+#!/sbin/sh
+# OTIS ROM ANCHOR - go bo hoan toan (flash bang TWRP).
+OUTFD="$2"
+say() {
+    if [ -n "$OUTFD" ]; then printf 'ui_print %s\nui_print\n' "$1" >&"$OUTFD" 2>/dev/null; else echo "$1"; fi
+}
+
+if [ -n "$OTIS_FAKE_ROOT" ]; then
+    SYSTEM="$OTIS_FAKE_ROOT/system"
+elif [ -d /system_root/system ]; then
+    SYSTEM=/system_root/system
+else
+    SYSTEM=/system
+fi
+[ -d "$SYSTEM" ] || { say "!! khong thay SYSTEM"; exit 1; }
+
+if [ -z "$OTIS_FAKE_ROOT" ]; then
+    mount -o rw,remount / >/dev/null 2>&1
+    mount -o rw,remount "$SYSTEM" >/dev/null 2>&1
+fi
+
+# 1. khoi phuc init.zygote*.rc tu ban backup
+N=0
+for f in "$SYSTEM"/etc/init/hw/init.zygote*.rc "$SYSTEM"/etc/init/init.zygote*.rc; do
+    [ -f "$f" ] || continue
+    if [ -f "$f.otisbak" ]; then
+        cat "$f.otisbak" > "$f" && rm -f "$f.otisbak"
+        chmod 644 "$f" 2>/dev/null
+        chcon u:object_r:system_file:s0 "$f" 2>/dev/null
+        say "khoi phuc: $f"
+        N=$((N + 1))
+    elif grep -q "libtime_anchor" "$f" 2>/dev/null; then
+        grep -v "libtime_anchor" "$f" > "$f.tmp" && cat "$f.tmp" > "$f" && rm -f "$f.tmp"
+        say "xoa dong preload: $f"
+        N=$((N + 1))
+    fi
+done
+
+# 2. xoa thu vien + moc
+rm -f "$SYSTEM/lib64/libtime_anchor.so" && say "xoa libtime_anchor.so"
+rm -f "$SYSTEM/etc/otis_anchor.conf"    && say "xoa otis_anchor.conf"
+rm -f "$SYSTEM/bin/otis_set_anchor"     && say "xoa otis_set_anchor"
+
+say "-----------------------------------------"
+say "DA GO ($N file rc). Reboot la het tac dung."
+exit 0

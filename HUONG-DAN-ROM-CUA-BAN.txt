@@ -1,0 +1,123 @@
+HUONG DAN: GOP TANG NEO THOI GIAN VAO ROM CUA BAN
+=================================================
+File ROM ban gui: HChanger-ROM-EXP1-Windows-20261205.1.zip (1.62 GB)
+  ben trong: HChanger-20261205.1\Pchanger.zip  (1.47 GB)  <- day moi la ROM flash
+  + bo tool Windows (START.cmd / FLASH.cmd / HChanger.ps1)
+  + SHA256SUMS.txt
+
+ROM do la gi (da mo ra kiem tra, khong doan):
+  - Android 12, build SQ3A.220705.004, device starlte (S9 Exynos)
+  - Kieu BLOCK OTA: system.new.dat.br (1.31 GB) + vendor.new.dat.br + boot.img
+  - update-binary la SCRIPT SHELL (Elixir 2.0 + Pchanger EXP1):
+      giai nen pchanger-port, kiem SHA256SUMS, goi update-binary.elixir de ghi
+      system/vendor/boot, roi mount SYSTEM rw va overlay payload theo manifest.tsv,
+      tao /system/Utils, xoa preopt, kiem lai checksum, umount, exit 0
+  - Trong ROM da co libpchanger_rt.so / libpchanger_jni.so / libandroid_runtime.so
+    (ban hook runtime cua ban) + linker64 trong apex com.android.runtime
+
+VI SAO KHONG GUI ROM 1.5 GB VE CHO BAN
+  File 1.5 GB khong gui qua chat duoc. Nhung ROM da nam san tren may ban,
+  nen tool chi can gop tai cho: 8-30 giay, khong tai len tai xuong gi.
+
+CACH 1 (khuyen dung): GOP TAI CHO TREN MAY BAN
+  1. Giai nen OTIS-PC-Studio.zip ra mot thu muc (vi du D:\OTIS)
+  2. Nhan doi GOP-ROM-1-NUT.bat
+  3. Keo tha file Pchanger.zip (hoac file ROM .zip ban dang dung) vao cua so,
+     Enter, nhap so ngay (mac dinh 3), doi ~10-30 giay
+  4. No ra <ten-ROM>-MERGED.zip + .sha256 ngay canh file ROM goc
+  5. Flash file do trong TWRP: Install -> chon zip -> Swipe
+
+  LUU Y: goi HChanger cua ban khoa SHA256 cua Pchanger.zip trong HChanger.ps1
+  va SHA256SUMS.txt. Sua ROM thi FLASH.cmd se bao "SHA256 mismatch" va dung.
+  Vi vay flash bang TWRP (Install > chon zip), hoac sua lai hash trong goi do.
+
+CACH 2: FLASH ROM NHU CU, ROI FLASH THEM GOI NHO
+  1. Flash ROM goc nhu ban van lam (FLASH.cmd hoac TWRP)
+  2. Trong TWRP flash tiep OTIS-ROM-ANCHOR.zip (chi ~30 KB)
+  3. Reboot
+  Cach nay khong dung toi file ROM, hop voi ai khong muon sua ROM goc.
+
+TOOL GOP LAM GI (chinh xac tung buoc)
+  1. Chen vao update-binary - NGAY SAU buoc "sync", TRUOC "umount /system":
+        unzip -o "$ZIP" 'otis/*' -d "$WORK"
+        sh "$WORK/otis/install-anchor.sh" "$SMNT/system" "<so_ngay>"
+     (khong dung toi updater-script, khong dung toi overlay/manifest cua ROM)
+  2. Them 4 muc: otis/install-anchor.sh, otis/set_anchor.sh,
+     otis/libtime_anchor.so, otis/ANCHOR.txt
+  3. Moi muc con lai giu nguyen tung byte - tool doi chieu CRC voi ban goc
+  4. Kiem tra lai: so muc, CRC, doan chen xuat hien dung 1 lan, cu phap shell
+
+  Khi flash, doan chen chay luc /system dang mount rw:
+     - ghi /system/lib64/libtime_anchor.so  (u:object_r:system_lib_file:s0)
+     - ghi /system/etc/otis_anchor.conf     (moc neo)
+     - ghi /system/bin/otis_set_anchor      (doi/tat moc)
+     - chen vao init.zygote64_32.rc, ngay sau dong "service zygote ... app_process64":
+           setenv LD_PRELOAD /system/lib64/libtime_anchor.so
+     - backup file rc thanh *.otisbak truoc khi sua
+     - loi bat ky buoc nao -> ROLLBACK, exit 0 -> ROM van boot binh thuong,
+       chi thieu tang neo (khong bao gio lam hong ROM)
+
+HAI LOI THAT DA SUA (ban truoc se hong / khong an)
+  1. Ban truoc ghi "environment LD_PRELOAD ..." vao init.zygote*.rc.
+     Init cua Android KHONG co tu khoa "environment" (chi co "setenv").
+     Da kiem tra truc tiep tren binary /system/bin/init cua ROM ban:
+     bang tu khoa co "capabilities | setenv | ...", khong co "environment".
+     => neu de nguyen, init khong parse duoc service zygote -> may khong boot.
+     Nay ghi dung: setenv LD_PRELOAD /system/lib64/libtime_anchor.so
+     Va chi chen vao zygote 64-bit (app_process64), khong dung zygote_secondary
+     (32-bit, lib arm64 khong nap duoc).
+
+  2. Ban truoc ghi moc neo dang epoch tuyet doi = gio luc flash - N ngay.
+     Trong TWRP dong ho co the sai (may lau khong bat, pin rut) -> moc sai
+     -> lib tu choi -> "cai roi ma khong co tac dung", rat kho hieu.
+     Nay dung neo TUONG DOI:
+         dong 1: R<giay>     (vi du R259200 = 3 ngay)
+         dong 2: boot_id
+     May luon bao "da chay N ngay" ke tu lan boot that, khong phu thuoc dong ho
+     luc flash. Va btime trong /proc/stat duoc tinh = gio thuc - uptime,
+     nen /proc/uptime, /proc/stat btime va clock_gettime KHONG BAO GIO mau thuan.
+
+  (Kieu epoch cu van doc duoc - khong pha ban cu.)
+
+KIEM CHUNG TREN MAY (sau khi reboot)
+  1. adb shell cat /proc/uptime
+       -> phai ra ~ N*86400 giay (vi du 259200 = 3 ngay)
+  2. adb shell "cat /proc/$(pidof zygote64)/maps | grep time_anchor"
+       -> phai thay libtime_anchor.so  (chung to lib da nam trong zygote)
+  3. adb shell cat /proc/stat | grep btime
+       -> btime = gio thuc - uptime (khong lech)
+  4. Mo 1 app bat ky, doc System.currentTimeMillis / SystemClock.uptimeMillis
+       -> uptimeMillis phai cung co "da chay N ngay"
+  Xem trang thai cua lib:  adb shell cat /data/local/tmp/otis_anchor_status.txt
+
+DOI MOC / TAT SAU KHI DA CAI (TWRP > Advanced > Terminal)
+    sh /system/bin/otis_set_anchor 7      -> may bao da chay 7 ngay
+    sh /system/bin/otis_set_anchor off    -> tat, ve gia tri that
+    sh /system/bin/otis_set_anchor        -> xem moc hien tai
+  Doi moc xong phai reboot thi zygote moi doc moc moi.
+
+DA TEST NHUNG GI (that, khong phai "viet xong roi doan")
+  - Patch ma may AArch64 (qemu-aarch64, 15 check): hook chiem ham, trampoline
+    tra dung gia tri goc, patch lai khong vong lap, ham 8 byte van patch duoc,
+    ham ke ben khong bi ghi de  -> PASS het
+  - End-to-end tren arm64 glibc: cai 4 hook, clock_gettime(MONOTONIC) va
+    /proc/uptime khop nhau, btime = gio thuc - uptime, CLOCK_REALTIME khong doi,
+    boot_id lay tu conf -> PASS het
+  - Neo tuong doi: R259200 -> delta dung 3 ngay; so vo ly / R0 -> bo qua;
+    cfg epoch cu -> van chay (tuong thich nguoc)  -> PASS het
+  - Script cai tren cay Android gia dung chinh init.zygote64_32.rc cua ROM ban:
+    chen dung 1 dong setenv vao zygote 64-bit, khong dung zygote_secondary,
+    chay lan 2 khong nhan doi, giu nguyen moc cu, thieu rc -> rollback sach
+  - Go bo: khoi phuc rc tu .otisbak, xoa lib + conf + script  -> sach
+  - Tool gop chay tren chinh file ROM cua ban: 68 muc goc giu nguyen (doi chieu CRC),
+    them 4 muc, doan chen dung 1 lan, va chay lai script cai tu file da gop -> dung
+  - Ban .exe dong goi (PyInstaller) chay tu thu muc trong: gop ROM that -> OK
+
+CHUA TEST
+  - Chua flash tren S9 that (toi khong co may). Lan dau cu:
+      flash 1 ban, reboot, lam 4 buoc kiem chung o tren, roi moi dung hang loat.
+  - Play Integrity / TEE van fail khi bootloader mo - goi nay khong lien quan,
+    khong sua duoc.
+  - Aegis / native doc /proc bang syscall tho hoac ioctl van thay gia tri that;
+    muon chan het phai patch kernel (ngoai pham vi goi nay).
+  - App 32-bit khong duoc hook (lib chi arm64).

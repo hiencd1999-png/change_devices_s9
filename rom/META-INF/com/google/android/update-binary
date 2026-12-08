@@ -1,0 +1,46 @@
+#!/sbin/sh
+# OTIS ROM ANCHOR - cai tang neo thoi gian vao ROM (flash bang TWRP).
+#
+# Sau khi flash: moi tien trinh (ke ca app) deu thay uptime theo moc khai bao,
+# khong can root, khong can mount /proc, khong can cai app nao them.
+#
+# Script nay chi la vo boc: toan bo phan loi nam trong files/install-anchor.sh
+# (dung chung voi duong "gop thang vao ROM" - mot ban logic duy nhat).
+#
+# Go: flash OTIS-UNINSTALL-ANCHOR.zip
+
+OUTFD="$2"
+ZIPFILE="$3"
+DAYS=3
+
+say() {
+    if [ -n "$OUTFD" ]; then
+        printf 'ui_print %s\nui_print\n' "$1" >&"$OUTFD" 2>/dev/null
+    else
+        echo "$1"
+    fi
+}
+die() { say "!! $1"; exit 1; }
+
+TMP="${TMPDIR:-/tmp}/otis_anchor_install"
+rm -rf "$TMP"
+mkdir -p "$TMP" || die "khong tao duoc $TMP"
+unzip -o "$ZIPFILE" 'files/*' -d "$TMP" >/dev/null 2>&1 || die "unzip that bai"
+
+[ -s "$TMP/files/install-anchor.sh" ] || die "goi thieu files/install-anchor.sh"
+[ -s "$TMP/files/libtime_anchor.so" ] || die "goi thieu files/libtime_anchor.so"
+
+say "OTIS: cai tang neo thoi gian..."
+OUT=$(sh "$TMP/files/install-anchor.sh" "$DAYS" 2>&1)
+RC=$?
+printf '%s\n' "$OUT" | while IFS= read -r line; do
+    [ -n "$line" ] && say "$line"
+done
+[ "$RC" -eq 0 ] || die "install-anchor.sh loi (xem log)"
+
+say "-----------------------------------------"
+say "XONG. Reboot la co tac dung."
+say "Doi moc: TWRP > Terminal > sh /system/bin/otis_set_anchor 7"
+say "Tat neo: sh /system/bin/otis_set_anchor off"
+say "Go: flash OTIS-UNINSTALL-ANCHOR.zip"
+exit 0

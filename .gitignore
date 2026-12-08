@@ -1,0 +1,33 @@
+# Build / đóng gói
+build/
+dist/
+*.spec.bak
+*.pkg
+*.pyz
+
+# Kết quả chạy (ảnh kernel, zip ROM, log) — không đưa vào git
+out/
+output/
+Logs/
+*.log
+
+# Ảnh / zip ROM nặng
+*.img
+*.zip
+!rom/payload/*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Tạm
+*.tmp
+*.bak
+*.otisbak

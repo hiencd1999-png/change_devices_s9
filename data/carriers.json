@@ -1,0 +1,83 @@
+{
+  "_note": "Bang quoc gia + nha mang. iccid_prefix la dau ICCID that cua nha mang tuong ung.",
+  "schema": 1,
+  "countries": {
+    "vn": {
+      "locale": "vi-VN", "timezone": "Asia/Ho_Chi_Minh", "dial": "84",
+      "lat": 21.0278, "lon": 105.8342, "lat_spread": 0.35, "lon_spread": 0.45,
+      "carriers": [
+        {"name": "Viettel", "mcc": "452", "mnc": "04", "iccid_prefix": "898404", "phone_prefix": "9"},
+        {"name": "Mobifone", "mcc": "452", "mnc": "01", "iccid_prefix": "898401", "phone_prefix": "9"},
+        {"name": "Vinaphone", "mcc": "452", "mnc": "02", "iccid_prefix": "898402", "phone_prefix": "9"},
+        {"name": "Vietnamobile", "mcc": "452", "mnc": "05", "iccid_prefix": "898405", "phone_prefix": "9"}
+      ]
+    },
+    "th": {
+      "locale": "th-TH", "timezone": "Asia/Bangkok", "dial": "66",
+      "lat": 13.7563, "lon": 100.5018, "lat_spread": 0.30, "lon_spread": 0.40,
+      "carriers": [
+        {"name": "AIS", "mcc": "520", "mnc": "01", "iccid_prefix": "896520", "phone_prefix": "8"},
+        {"name": "TrueMove H", "mcc": "520", "mnc": "04", "iccid_prefix": "896520", "phone_prefix": "8"},
+        {"name": "dtac", "mcc": "520", "mnc": "05", "iccid_prefix": "896520", "phone_prefix": "8"}
+      ]
+    },
+    "id": {
+      "locale": "id-ID", "timezone": "Asia/Jakarta", "dial": "62",
+      "lat": -6.2088, "lon": 106.8456, "lat_spread": 0.30, "lon_spread": 0.40,
+      "carriers": [
+        {"name": "Telkomsel", "mcc": "510", "mnc": "10", "iccid_prefix": "896210", "phone_prefix": "8"},
+        {"name": "Indosat", "mcc": "510", "mnc": "01", "iccid_prefix": "896210", "phone_prefix": "8"},
+        {"name": "XL", "mcc": "510", "mnc": "11", "iccid_prefix": "896210", "phone_prefix": "8"}
+      ]
+    },
+    "ph": {
+      "locale": "en-PH", "timezone": "Asia/Manila", "dial": "63",
+      "lat": 14.5995, "lon": 120.9842, "lat_spread": 0.25, "lon_spread": 0.30,
+      "carriers": [
+        {"name": "Globe", "mcc": "515", "mnc": "02", "iccid_prefix": "896315", "phone_prefix": "9"},
+        {"name": "Smart", "mcc": "515", "mnc": "03", "iccid_prefix": "896315", "phone_prefix": "9"}
+      ]
+    },
+    "my": {
+      "locale": "ms-MY", "timezone": "Asia/Kuala_Lumpur", "dial": "60",
+      "lat": 3.1390, "lon": 101.6869, "lat_spread": 0.25, "lon_spread": 0.35,
+      "carriers": [
+        {"name": "Maxis", "mcc": "502", "mnc": "12", "iccid_prefix": "896012", "phone_prefix": "1"},
+        {"name": "Celcom", "mcc": "502", "mnc": "19", "iccid_prefix": "896019", "phone_prefix": "1"},
+        {"name": "Digi", "mcc": "502", "mnc": "16", "iccid_prefix": "896016", "phone_prefix": "1"}
+      ]
+    },
+    "sg": {
+      "locale": "en-SG", "timezone": "Asia/Singapore", "dial": "65",
+      "lat": 1.3521, "lon": 103.8198, "lat_spread": 0.12, "lon_spread": 0.18,
+      "carriers": [
+        {"name": "Singtel", "mcc": "525", "mnc": "01", "iccid_prefix": "896501", "phone_prefix": "8"},
+        {"name": "StarHub", "mcc": "525", "mnc": "05", "iccid_prefix": "896505", "phone_prefix": "8"}
+      ]
+    },
+    "us": {
+      "locale": "en-US", "timezone": "America/New_York", "dial": "1",
+      "lat": 40.7128, "lon": -74.0060, "lat_spread": 0.60, "lon_spread": 0.80,
+      "carriers": [
+        {"name": "T-Mobile", "mcc": "310", "mnc": "260", "iccid_prefix": "8901260", "phone_prefix": "2"},
+        {"name": "AT&T", "mcc": "310", "mnc": "410", "iccid_prefix": "8901410", "phone_prefix": "2"}
+      ]
+    },
+    "de": {
+      "locale": "de-DE", "timezone": "Europe/Berlin", "dial": "49",
+      "lat": 52.5200, "lon": 13.4050, "lat_spread": 0.45, "lon_spread": 0.60,
+      "carriers": [
+        {"name": "Telekom", "mcc": "262", "mnc": "01", "iccid_prefix": "894901", "phone_prefix": "1"},
+        {"name": "Vodafone", "mcc": "262", "mnc": "02", "iccid_prefix": "894902", "phone_prefix": "1"}
+      ]
+    },
+    "gb": {
+      "locale": "en-GB", "timezone": "Europe/London", "dial": "44",
+      "lat": 51.5074, "lon": -0.1278, "lat_spread": 0.35, "lon_spread": 0.55,
+      "carriers": [
+        {"name": "EE", "mcc": "234", "mnc": "30", "iccid_prefix": "894430", "phone_prefix": "7"},
+        {"name": "O2", "mcc": "234", "mnc": "10", "iccid_prefix": "894410", "phone_prefix": "7"}
+      ]
+    }
+  }
+}
